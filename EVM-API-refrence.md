@@ -1,102 +1,82 @@
-API Reference
- Modules
-Block.Header
-This structure codifies the header of a block in the blockchain
+---
+title: Ethereum Virtual Machine (EVM)
+description: An introduction to the Ethereum virtual machine and how it relates to state, transactions, and smart contracts.
+lang: en
+sidebar: true
+---
 
-EVM
-Documentation for EVM
+The EVM’s physical instantiation can’t be described in the same way that one might point to a cloud or an ocean wave, but it does _exist_ as one single entity maintained by thousands of connected computers running an Ethereum client.
 
-EVM.Address
-EVM address functions and constants
+The Ethereum protocol itself exists solely for the purpose of keeping the continuous, uninterrupted, and immutable operation of this special state machine; It's the environment in which all Ethereum accounts and smart contracts live. At any given block in the chain, Ethereum has one and only one 'canonical' state, and the EVM is what defines the rules for computing a new valid state from block to block.
 
-EVM.Builtin
-Implements the built-in functions as defined in Appendix E of the Yellow Paper. These are contract functions that natively exist in Ethereum
+## Prerequisites {#prerequisites}
 
-EVM.Debugger
-A first-class debugger for the EVM. We are able to set breakpoints and walk through code execution
+Some basic familiarity with common terminology in computer science such as [bytes](https://wikipedia.org/wiki/Byte), [memory](https://wikipedia.org/wiki/Computer_memory), and a [stack](<https://wikipedia.org/wiki/Stack_(abstract_data_type)>) are necessary to understand the EVM. It would also be helpful to be comfortable with cryptography/blockchain concepts like [hash functions](https://wikipedia.org/wiki/Cryptographic_hash_function), [proof-of-work](https://wikipedia.org/wiki/Proof_of_work) and the [Merkle tree](https://wikipedia.org/wiki/Merkle_tree).
 
-EVM.Debugger.Breakpoint
-Breakpoints allow us to break execution of a given contract based on a set of conditions
+## From ledger to state machine {#from-ledger-to-state-machine}
 
-EVM.Debugger.Command
-Defines a command that can be run in the debugger
+The analogy of a 'distributed ledger' is often used to describe blockchains like Bitcoin, which enable a decentralized currency using fundamental tools of cryptography. A cryptocurrency behaves like a 'normal' currency because of the rules which govern what one can and cannot do to modify the ledger. For example, a Bitcoin address cannot spend more Bitcoin than it has previously received. These rules underpin all transactions on Bitcoin and many other blockchains.
 
-EVM.ExecEnv
-Stores information about the execution environment which led to this EVM being called. This is, for instance, the sender of a payment or message to a contract, or a sub-contract call
+While Ethereum has its own native cryptocurrency (Ether) that follows almost exactly the same intuitive rules, it also enables a much more powerful function: [smart contracts](/developers/docs/smart-contracts/). For this more complex feature, a more sophisticated analogy is required. Instead of a distributed ledger, Ethereum is a distributed [state machine](https://wikipedia.org/wiki/Finite-state_machine). Ethereum's state is a large data structure which holds not only all accounts and balances, but a _machine state_, which can change from block to block according to a pre-defined set of rules, and which can execute arbitrary machine code. The specific rules of changing state from block to block are defined by the EVM.
 
-EVM.Functions
-Set of functions defined in the Yellow Paper that do not logically fit in other modules
+![A diagram showing the make up of the EVM](./evm.png)
+_Diagram adapted from [Ethereum EVM illustrated](https://takenobu-hs.github.io/downloads/ethereum_evm_illustrated.pdf)_
 
-EVM.Gas
-Functions for interacting wth gas and costs of opscodes
+## The Ethereum state transition function {#the-ethereum-state-transition-function}
 
-EVM.Helpers
-Various helper functions with no other home
+The EVM behaves as a mathematical function would: Given an input, it produces a deterministic output. It therefore is quite helpful to more formally describe Ethereum as having a **state transition function**:
 
-EVM.Interface.Mock.MockAccountInterface
-Simple implementation of an AccountInterface
+```
+Y(S, T)= S'
+```
 
-EVM.Interface.Mock.MockBlockInterface
-Simple implementation of a block interface that allows us to specify the given block headers
+Given an old valid state `(S)` and a new set of valid transactions `(T)`, the Ethereum state transition function `Y(S, T)` produces a new valid output state `S'`
 
-EVM.MachineCode
-Functions for helping read a contract’s machine code
+### State {#state}
 
-EVM.MachineState
-Module for tracking the current machine state, which is roughly equivilant to the VM state for an executing contract
+In the context of Ethereum, the state is an enormous data structure called a [modified Merkle Patricia Trie](https://eth.wiki/en/fundamentals/patricia-tree), which keeps all [accounts](/developers/docs/accounts/) linked by hashes and reducible to a single root hash stored on the blockchain.
 
-EVM.Memory
-Functions to help us handle memory operations in the MachineState of the VM
+### Transactions {#transactions}
 
-EVM.Operation
-Code to handle encoding and decoding operations from opcodes
+Transactions are cryptographically signed instructions from accounts. There are two types of transactions: those which result in message calls and those which result in contract creation.
 
-EVM.Operation.BlockInformation
-EVM.Operation.ComparisonAndBitwiseLogic
-EVM.Operation.Duplication
-EVM.Operation.EnvironmentalInformation
-EVM.Operation.Exchange
-EVM.Operation.Logging
-EVM.Operation.Metadata
-A simple struct to store metadata about all VM instructions
+Contract creation results in the creation of a new contract account containing compiled [smart contract](/developers/docs/smart-contracts/anatomy/) bytecode. Whenever another account makes a message call to that contract, it executes its bytecode.
 
-EVM.Operation.Metadata.BlockInformation
-EVM.Operation.Metadata.ComparisonAndBitwiseLogic
-EVM.Operation.Metadata.Duplication
-EVM.Operation.Metadata.EnvironmentalInformation
-EVM.Operation.Metadata.Exchange
-EVM.Operation.Metadata.Logging
-EVM.Operation.Metadata.Push
-EVM.Operation.Metadata.SHA3
-EVM.Operation.Metadata.StackMemoryStorageAndFlow
-EVM.Operation.Metadata.StopAndArithmetic
-EVM.Operation.Metadata.System
-EVM.Operation.Push
-EVM.Operation.Sha3
-EVM.Operation.StackMemoryStorageAndFlow
-EVM.Operation.StopAndArithmetic
-EVM.Operation.System
-EVM.ProgramCounter
-Module for manipulating the program counter which keeps track of where we are in the contract code
+## EVM instructions {#evm-instructions}
 
-EVM.Stack
-Operations to read / write to the EVM’s stack
+The EVM executes as a [stack machine](https://wikipedia.org/wiki/Stack_machine) with a depth of 1024 items. Each item is a 256-bit word, which was chosen for the ease of use with 256-bit cryptography (such as Keccak-256 hashes or secp256k1 signatures).
 
-EVM.SubState
-Functions for handling the sub-state that exists only between operations in an execution for a contract
+During execution, the EVM maintains a transient _memory_ (as a word-addressed byte array), which does not persist between transactions.
 
-EVM.VM
-The core of the EVM which runs operations based on the opcodes of a contract during a transfer or message call
+Contracts, however, do contain a Merkle Patricia _storage_ trie (as a word-addressable word array), associated with the account in question and part of the global state.
 
-EVM.Wei
-Functions for handling wei and conversions
+Compiled smart contract bytecode executes as a number of EVM [opcodes](/developers/docs/evm/opcodes), which perform standard stack operations like `XOR`, `AND`, `ADD`, `SUB`, etc. The EVM also implements a number of blockchain-specific stack operations, such as `ADDRESS`, `BALANCE`, `BLOCKHASH`, etc.
 
-MathHelper
-Simple functions to help with common math functions
+![A diagram showing where gas is needed for EVM operations](../gas/gas.png)
+_Diagrams adapted from [Ethereum EVM illustrated](https://takenobu-hs.github.io/downloads/ethereum_evm_illustrated.pdf)_
 
- Protocols
-EVM.Interface.AccountInterface
-Interface for interacting with accounts
+## EVM implementations {#evm-implementations}
 
-EVM.Interface.BlockInterface
-Interface for interacting with block headers
+All implementations of the EVM must adhere to the specification described in the Ethereum Yellowpaper.
+
+Over Ethereum's 5 year history, the EVM has undergone several revisions, and there are several implementations of the EVM in various programming languages.
+
+All [Ethereum clients](/developers/docs/nodes-and-clients/#execution-clients) include an EVM implementation. Additionally there are multiple standalone implementations, including:
+
+- [Py-EVM](https://github.com/ethereum/py-evm) - _Python_
+- [evmone](https://github.com/ethereum/evmone) - _C++_
+- [ethereumjs-vm](https://github.com/ethereumjs/ethereumjs-vm) - _JavaScript_
+- [eEVM](https://github.com/microsoft/eevm) - _C++_
+- [Hyperledger Burrow](https://github.com/hyperledger/burrow) - _Go_
+
+## Further Reading {#further-reading}
+
+- [Ethereum Yellowpaper](https://ethereum.github.io/yellowpaper/paper.pdf)
+- [Jellopaper aka KEVM: Semantics of EVM in K](https://jellopaper.org/)
+- [The Beigepaper](https://github.com/chronaeon/beigepaper)
+- [Ethereum Virtual Machine Opcodes](https://www.ethervm.io/)
+- [A short introduction in Solidity's documentation](https://docs.soliditylang.org/en/latest/introduction-to-smart-contracts.html#index-6)
+
+## Related Topics {#related-topics}
+
+- [Gas](/developers/docs/gas/)
